@@ -109,3 +109,48 @@ Likely conflict spots (all are additive/gated, so usually trivial):
 - `SteamBoiler.getHeatLevel`.
 - `src/main/resources/assets/railcraft/lang/*.lang` — the `.classic.*` keys sit next to
   GTNH's own keys; keep both sides.
+
+---
+
+## Duplicate commits ("conflict storm" on every rebase)
+
+Symptom: the rebase stops on dozens of `lang/*.lang` files (all `UU`), plus `TileBlastFurnace`,
+`ModuleFactory`, `LegacyBlastFurnaceRecipes`, `GTNH_FORK_AUDIT.md` — and the failing commit is a
+message that already exists further down the log. Retrying hits the same wall, `rerere` does not
+help.
+
+Cause: a merge commit inside `upstream/master..gtnh-compat`. It comes from **`git pull`**
+(or an IDE "Sync") after a rebase has been pushed: your local pre-rebase commits get merged
+back in, so the branch carries two copies of every commit (old base + new base). Rebasing then
+replays both copies on top of content that already contains them.
+
+Rule: **never `git pull` this branch.** Update with `git fetch` + `git rebase` / `git reset`.
+The rebase scripts now refuse to start in this state and print the fix.
+
+Fix (keeps one copy of each commit):
+
+```bash
+# 1. Inspect: the range must contain no merges and no repeated subjects
+git log --graph --oneline --decorate -25 gtnh-compat
+git rev-list --merges upstream/master..gtnh-compat
+git log --format='%s' upstream/master..gtnh-compat | sort | uniq -d
+
+# 2. Park the broken state, then flatten onto the tip of the clean single chain
+git tag backup/gtnh-compat-merge-mess gtnh-compat
+git reset --hard <clean chain tip>
+git rebase upstream/master
+
+# 3. Verify, build, publish
+./gradlew build
+git push --force-with-lease origin gtnh-compat
+```
+
+Which chain is clean? Both copies usually contain identical patches (only the base differs),
+so pick either tip — then confirm nothing was lost:
+
+```bash
+# diff of the flattened branch vs upstream must be your restoration work only
+git diff --stat upstream/master gtnh-compat
+# old-tip -> new-tip must contain upstream's own changes only
+git diff <old-tip> <new-tip>
+```

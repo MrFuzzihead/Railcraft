@@ -16,6 +16,27 @@ git fetch "$FORK" --prune
 
 echo "==> Rebasing ${FEATURE} onto ${UPSTREAM}/master"
 git switch "$FEATURE"
+
+# Guard: a merge commit or duplicated commit subjects in the feature range means the
+# branch was 'git pull'ed instead of rebased. Rebasing that replays both copies of every
+# commit and produces a conflict storm (lang files, TileBlastFurnace, ModuleFactory...).
+MERGE_COMMITS=$(git rev-list --merges "${UPSTREAM}/master..${FEATURE}" || true)
+DUPES=$(git log --format='%s' "${UPSTREAM}/master..${FEATURE}" | sort | uniq -d || true)
+if [ -n "$MERGE_COMMITS" ] || [ -n "$DUPES" ]; then
+    echo "ERROR: ${FEATURE} contains merge commits and/or duplicated commits above ${UPSTREAM}/master:"
+    [ -n "$MERGE_COMMITS" ] && git --no-pager log --oneline --merges "${UPSTREAM}/master..${FEATURE}"
+    [ -n "$DUPES" ] && printf 'duplicate subject: %s\n' "$DUPES"
+    cat <<'EOT'
+
+Do not rebase this state. Flatten it first, keeping one copy of each commit:
+  git tag backup/gtnh-compat-broken            # safety net
+  git reset --hard <last commit of the clean, single chain>
+  git rebase upstream/master
+Then re-run this script. See REBASE_WORKFLOW.md -> "Duplicate commits" .
+EOT
+    exit 1
+fi
+
 git rebase "${UPSTREAM}/master"
 
 echo "==> Building"

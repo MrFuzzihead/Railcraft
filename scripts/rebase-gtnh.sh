@@ -51,11 +51,12 @@ fi
 if [ "$PUSH" = "1" ]; then
     echo "==> Pushing ${FEATURE} to ${FORK} (force-with-lease)"
     AHEAD=$(git rev-list --count "${FORK}/${FEATURE}..${FEATURE}" 2>/dev/null || echo "?")
+    FORK_AHEAD=$(git rev-list --count "${UPSTREAM}/master..${FEATURE}")
     if [ "$AHEAD" = "0" ]; then
         echo "    ${FORK}/${FEATURE} already up to date; nothing to publish."
     else
         git push --force-with-lease "$FORK" "$FEATURE"
-        echo "    published ${AHEAD} commit(s); ${FORK}/${FEATURE} -> $(git rev-parse --short "${FORK}/${FEATURE}")"
+        echo "    ${FORK}/${FEATURE} -> $(git rev-parse --short "${FORK}/${FEATURE}") (${FORK_AHEAD} fork commits on ${UPSTREAM}/master)"
     fi
 else
     echo "==> Skipping push (PUSH=0)."

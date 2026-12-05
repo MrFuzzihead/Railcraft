@@ -6,6 +6,7 @@ set -euo pipefail
 FEATURE="${FEATURE_BRANCH:-gtnh-compat}"
 UPSTREAM="${UPSTREAM_REMOTE:-upstream}"
 FORK="${FORK_REMOTE:-origin}"
+PUSH="${PUSH:-1}"        # PUSH=0 to rebase+build without publishing
 
 git config rerere.enabled true
 git config rerere.autoupdate true
@@ -44,6 +45,21 @@ echo "==> Building"
 
 if [ -n "$(git status --porcelain)" ]; then
     echo "WARNING: working tree is not clean; the jar will have a '-dirty' suffix."
+fi
+
+# Only reached when the rebase and the build both succeeded (set -e).
+if [ "$PUSH" = "1" ]; then
+    echo "==> Pushing ${FEATURE} to ${FORK} (force-with-lease)"
+    AHEAD=$(git rev-list --count "${FORK}/${FEATURE}..${FEATURE}" 2>/dev/null || echo "?")
+    if [ "$AHEAD" = "0" ]; then
+        echo "    ${FORK}/${FEATURE} already up to date; nothing to publish."
+    else
+        git push --force-with-lease "$FORK" "$FEATURE"
+        echo "    published ${AHEAD} commit(s); ${FORK}/${FEATURE} -> $(git rev-parse --short "${FORK}/${FEATURE}")"
+    fi
+else
+    echo "==> Skipping push (PUSH=0)."
+    echo "    Manual: git push --force-with-lease ${FORK} ${FEATURE}"
 fi
 
 echo

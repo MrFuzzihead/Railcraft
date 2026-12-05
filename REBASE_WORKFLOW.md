@@ -39,7 +39,15 @@ bash scripts/rebase-gtnh.sh
 ```
 
 The script fetches `upstream`, rebases `gtnh-compat` onto `upstream/master`, runs
-`./gradlew build`, and prints the release jar path.
+`./gradlew build`, pushes `gtnh-compat` to `origin` with `--force-with-lease` (only if the
+rebase *and* the build succeeded), and prints the release jar path.
+
+Knobs (env vars): `PUSH=0` skips publishing, `FEATURE_BRANCH` / `UPSTREAM_REMOTE` /
+`FORK_REMOTE` override the defaults.
+
+```bash
+PUSH=0 bash scripts/rebase-gtnh.sh     # rebase + build, publish nothing
+```
 
 ### Option B — manual
 
@@ -82,9 +90,7 @@ git merge --ff-only upstream/master
 git push origin master
 ```
 
-Then rebase the feature branch (Option A/B above).
-
-And to publish the rebased feature branch:
+Then rebase the feature branch (Option A/B above). Option A publishes it for you; by hand:
 
 ```bash
 git push --force-with-lease origin gtnh-compat
